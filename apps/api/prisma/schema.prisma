@@ -1,0 +1,400 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -----------------------------------------------------------------------------
+// Identity & Accounts
+// -----------------------------------------------------------------------------
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  phone        String?     @unique
+  passwordHash String
+  role         String      @default("BUYER_TENANT") // UserRole enum
+  status       String      @default("ACTIVE")       // UserStatus enum
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  profile            UserProfile?
+  properties         Property[]          @relation("UserProperties")
+  enquiriesSent      Enquiry[]           @relation("UserEnquiries")
+  savedProperties    SavedProperty[]
+  savedSearches      SavedSearch[]
+  visitsRequested    VisitRequest[]      @relation("UserVisits")
+  moderationReviews  ModerationReview[]  @relation("ModeratorReviews")
+  reraVerifications  ReraReference[]     @relation("ReraVerifier")
+  auditLogs          AuditLog[]
+  reportsFiled       Report[]            @relation("UserReports")
+  notifications      Notification[]
+  contactAccessLogs  ContactAccessLog[]  @relation("BuyerContactAccess")
+
+  @@index([role, status])
+}
+
+model UserProfile {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  displayName      String
+  avatarUrl        String?
+  companyName      String?
+  reraNumber       String?
+  addressLine      String?
+  city             String?
+  state            String?
+  pincode          String?
+  idType           String?  // 'AADHAAR' | 'PAN'
+  idNumber         String?  // Masked or formatted ID number
+  idVerified       Boolean  @default(false)
+  idVerifiedAt     DateTime?
+  profileCompleted Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  email     String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email, expiresAt])
+}
+
+model OtpVerification {
+  id        String   @id @default(cuid())
+  phone     String
+  otp       String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+}
+
+// -----------------------------------------------------------------------------
+// Property Domain
+// -----------------------------------------------------------------------------
+
+model Property {
+  id                 String            @id @default(cuid())
+  slug               String            @unique
+  title              String
+  description        String
+  purpose            String            // PropertyPurpose enum (SALE, RENT, LEASE, etc.)
+  category           String            // PropertyCategory enum (APARTMENT, VILLA, etc.)
+  source             String            @default("OWNER") // PropertySource enum
+  status             String            @default("DRAFT") // PropertyStatus enum
+  price              Decimal
+  priceNegotiable    Boolean           @default(false)
+  maintenanceCharges Decimal?
+  builtUpArea        Decimal?
+  carpetArea         Decimal?
+  plotArea           Decimal?
+  areaUnit           String            @default("SQ_FT") // AreaUnit enum
+  contactVisibility  String            @default("REGISTERED_ONLY") // ContactVisibility enum
+  isDemo             Boolean           @default(false)
+  viewsCount         Int               @default(0)
+  enquiriesCount     Int               @default(0)
+  landProofType      String?           @default("PATTA") // PATTA, CHITTA, PATTA_CHITTA, KHATA
+  landProofNumber    String?
+  registeredOwnerName String?
+  landProofVerified  Boolean           @default(false)
+  landProofVerifiedAt DateTime?
+  ownerId            String
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  owner             User              @relation("UserProperties", fields: [ownerId], references: [id], onDelete: Cascade)
+  address           PropertyAddress?
+  features          PropertyFeature?
+  media             PropertyMedia[]
+  amenities         PropertyAmenity[]
+  reraReference     ReraReference?
+  enquiries         Enquiry[]
+  savedBy           SavedProperty[]
+  visitRequests     VisitRequest[]
+  moderationReviews ModerationReview[]
+  reports           Report[]
+  contactAccessLogs ContactAccessLog[]
+
+  @@index([status, purpose, category])
+  @@index([price])
+  @@index([ownerId])
+  @@index([createdAt])
+}
+
+model PropertyAddress {
+  id                String   @id @default(cuid())
+  propertyId        String   @unique
+  state             String
+  district          String
+  taluk             String?
+  city              String
+  locality          String
+  village           String?
+  pincode           String
+  landmark          String?
+  latitude          Decimal?
+  longitude         Decimal?
+  showExactLocation Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([state, city, locality])
+  @@index([pincode])
+}
+
+model PropertyFeature {
+  id                String    @id @default(cuid())
+  propertyId        String    @unique
+  bedrooms          Int?
+  bathrooms         Int?
+  balconies         Int?
+  floorNumber       Int?
+  totalFloors       Int?
+  furnishing        String?   // FurnishingStatus enum
+  facing            String?   // FacingDirection enum
+  possessionStatus  String?   // PossessionStatus enum
+  possessionDate    DateTime?
+  ageOfProperty     Int?
+  parkingSpaces     Int?      @default(0)
+  roadWidthFeet     Decimal?
+  boundaryWall      Boolean?
+  cornerPlot        Boolean?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model Amenity {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  code        String   @unique
+  category    String   @default("GENERAL") // GENERAL, SAFETY, LEISURE, ECO
+  iconName    String?
+  createdAt   DateTime @default(now())
+
+  properties  PropertyAmenity[]
+}
+
+model PropertyAmenity {
+  id         String   @id @default(cuid())
+  propertyId String
+  amenityId  String
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  amenity  Amenity  @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@unique([propertyId, amenityId])
+  @@index([propertyId])
+  @@index([amenityId])
+}
+
+model PropertyMedia {
+  id           String    @id @default(cuid())
+  propertyId   String
+  url          String
+  thumbnailUrl String?
+  mediaType    String    @default("IMAGE") // MediaType enum
+  displayOrder Int       @default(0)
+  isCover      Boolean   @default(false)
+  caption      String?
+  createdAt    DateTime  @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, displayOrder])
+}
+
+model ReraReference {
+  id                  String    @id @default(cuid())
+  propertyId          String    @unique
+  reraState           String
+  registrationNumber  String
+  suppliedEvidenceUrl String?
+  verifiedAt          DateTime?
+  verifiedById        String?
+  verificationMethod  String?
+  verificationNotes   String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  verifiedBy User?    @relation("ReraVerifier", fields: [verifiedById], references: [id])
+
+  @@index([registrationNumber])
+}
+
+// -----------------------------------------------------------------------------
+// Engagement & Interactions
+// -----------------------------------------------------------------------------
+
+model Enquiry {
+  id           String        @id @default(cuid())
+  propertyId   String
+  buyerId      String?
+  name         String
+  email        String
+  phone        String
+  message      String
+  status       String        @default("NEW") // EnquiryStatus enum
+  consentGiven Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  buyer    User?    @relation("UserEnquiries", fields: [buyerId], references: [id], onDelete: SetNull)
+
+  @@index([propertyId])
+  @@index([buyerId])
+  @@index([createdAt])
+}
+
+model SavedProperty {
+  id         String   @id @default(cuid())
+  userId     String
+  propertyId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, propertyId])
+  @@index([userId])
+}
+
+model SavedSearch {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  filtersJson String
+  alertFreq   String   @default("DAILY") // OFF, DAILY, INSTANT
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VisitRequest {
+  id         String      @id @default(cuid())
+  propertyId String
+  buyerId    String
+  visitDate  DateTime
+  timeSlot   String
+  status     String      @default("PENDING") // VisitStatus enum
+  notes      String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  buyer    User     @relation("UserVisits", fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, visitDate])
+  @@index([buyerId])
+}
+
+// -----------------------------------------------------------------------------
+// Moderation & Trust
+// -----------------------------------------------------------------------------
+
+model ModerationReview {
+  id          String             @id @default(cuid())
+  propertyId  String
+  moderatorId String
+  decision    String             // ModerationDecision enum
+  reason      String
+  notes       String?
+  createdAt   DateTime           @default(now())
+
+  property  Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  moderator User     @relation("ModeratorReviews", fields: [moderatorId], references: [id])
+
+  @@index([propertyId])
+  @@index([moderatorId])
+}
+
+model Report {
+  id             String   @id @default(cuid())
+  propertyId     String
+  reporterId     String?
+  reasonCategory String
+  description    String
+  resolved       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  reporter User?    @relation("UserReports", fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([propertyId])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  action       String
+  entityType   String
+  entityId     String?
+  ipAddress    String?
+  metadataJson String?
+  createdAt    DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("INFO") // INFO, ENQUIRY, VISIT, LISTING_STATUS, SYSTEM
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@index([userId, createdAt])
+}
+
+model ContactAccessLog {
+  id         String   @id @default(cuid())
+  propertyId String
+  buyerId    String
+  ownerId    String
+  phone      String
+  createdAt  DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  buyer    User     @relation("BuyerContactAccess", fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@index([buyerId])
+  @@index([ownerId])
+}

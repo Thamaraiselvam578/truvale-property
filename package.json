@@ -1,0 +1,22 @@
+{
+  "name": "bharat-property",
+  "version": "0.0.0",
+  "private": true,
+  "description": "India-first property discovery platform (working name). JavaScript only.",
+  "engines": { "node": ">=20" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "lint": "npm run lint:api && npm run lint:web && node scripts/check-baseline.js",
+    "lint:api": "npm run lint -w @bharat-property/api",
+    "lint:web": "npm run lint -w @bharat-property/web",
+    "build": "npm run build --workspaces --if-present",
+    "build:web": "npm run build -w @bharat-property/web",
+    "build:api": "npm run build -w @bharat-property/api",
+    "dev": "echo \"Run dev:web and dev:api in separate terminals\"",
+    "dev:web": "npm run dev -w @bharat-property/web",
+    "dev:api": "npm run dev -w @bharat-property/api",
+    "test": "node --test --test-concurrency=1 \"tests/*.test.js\"",
+    "db:migrate": "npx prisma migrate dev --schema=apps/api/prisma/schema.prisma",
+    "db:seed": "node apps/api/prisma/seed.js"
+  }
+}

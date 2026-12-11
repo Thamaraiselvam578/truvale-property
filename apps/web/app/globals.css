@@ -1,0 +1,23 @@
+/* Global resets — MUI CssBaseline handles most of this.
+   This file is for any non-MUI global styles. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Remove default focus outline and add it back for keyboard users */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid #0D7C66;
+  outline-offset: 2px;
+}
